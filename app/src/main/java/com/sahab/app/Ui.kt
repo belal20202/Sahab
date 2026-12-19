@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -92,9 +94,6 @@ fun Splash(ready: Boolean, onDone: () -> Unit) {
                 for (i in 0..1) {
                     val p = ((pulse + i * 0.5f) % 1f)
                     drawCircle(Cyan.copy(alpha = (1f - p) * 0.35f * t.value), radius = size.width * (0.3f + 0.25f * p), style = Stroke(3f))
-                }
-                withTransform({ scale(k * t.value, k * t.value, pivot = Offset.Zero) ; translate(0f, 0f) }) {
-                    // مركز الشكل
                 }
                 val s = k * (0.6f + 0.4f * t.value)
                 val cx = size.width / 2; val cy = size.height / 2
@@ -219,73 +218,4 @@ fun Home(sharedUrl: String, openSettings: () -> Unit) {
                 }
             }
         }
-        if (saved.isNotEmpty()) {
-            Spacer(Modifier.height(24.dp)); Text("تم تحميلها", fontWeight = FontWeight.Bold)
-            saved.forEach { Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CheckCircle, null, tint = Cyan, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(it, maxLines = 1, fontSize = 13.sp)
-            } }
-        }
-    }
-}
-
-@Composable
-fun GradientButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) Brand else Brush.linearGradient(listOf(Color.Gray, Color.DarkGray)))
-            .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center
-    ) { Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
-}
-
-// ================= الإعدادات =================
-@Composable
-fun SettingsScreen(back: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) { Icon(Icons.Default.ArrowForward, null) }
-            Text("الإعدادات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(16.dp))
-        Section("النوع الافتراضي") {
-            FilterChip(!Prefs.audioDefault, { Prefs.audioDefault = false; Prefs.save() }, { Text("فيديو") })
-            FilterChip(Prefs.audioDefault, { Prefs.audioDefault = true; Prefs.save() }, { Text("صوت") })
-        }
-        Section("صيغة الصوت") {
-            listOf("mp3", "m4a").forEach { f -> FilterChip(Prefs.audioFmt == f, { Prefs.audioFmt = f; Prefs.save() }, { Text(f.uppercase()) }) }
-        }
-        Section("أقصى جودة فيديو") {
-            listOf(0 to "الأعلى", 1080 to "1080p", 720 to "720p", 480 to "480p", 360 to "360p").forEach { (h, l) ->
-                FilterChip(Prefs.maxH == h, { Prefs.maxH = h; Prefs.save() }, { Text(l) })
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("الوضع الداكن", Modifier.weight(1f))
-            Switch(Prefs.dark, { Prefs.dark = it; Prefs.save() })
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("مكان الحفظ: التحميلات ‹ Sahab", fontSize = 13.sp, color = Color.Gray)
-        Spacer(Modifier.height(20.dp))
-        GradientButton("تحديث محرّك التحميل") {
-            scope.launch {
-                status = "جاري التحديث..."
-                status = try {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        YoutubeDL.getInstance().updateYoutubeDL(ctx, YoutubeDL.UpdateChannel.STABLE)
-                    }; "تم التحديث ✓"
-                } catch (e: Exception) { "فشل التحديث، تحقق من الإنترنت" }
-            }
-        }
-        if (status.isNotEmpty()) Text(status, Modifier.padding(top = 8.dp), fontSize = 13.sp)
-        Spacer(Modifier.height(24.dp))
-        Text("سحاب • الإصدار 1.0\nللاستخدام الشخصي والمحتوى المسموح بتحميله فقط.", fontSize = 12.sp, color = Color.Gray)
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable RowScope.() -> Unit) {
-    Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
-}
+        if (saved.is
