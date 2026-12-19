@@ -11,8 +11,14 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v3
         with: { gradle-version: "8.7" }
-      - name: Build release APK
-        run: gradle :app:assembleRelease --no-daemon
+      - name: Build release APK (مع إعادة المحاولة)
+        run: |
+          for i in 1 2 3; do
+            gradle :app:assembleRelease --no-daemon && exit 0
+            echo "المحاولة $i فشلت، إعادة بعد 60 ثانية..."
+            sleep 60
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: Sahab-APK
