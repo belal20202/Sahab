@@ -1,5 +1,7 @@
 package com.sahab.app
 
+import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -7,8 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.yausername.youtubedl_android.YoutubeDL
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.sin
@@ -43,25 +45,189 @@ val Purple = Color(0xFF8B5CF6)
 val Cyan = Color(0xFF22D3EE)
 val Brand = Brush.linearGradient(listOf(Purple, Cyan))
 
+enum class Scr { Home, Downloads, Settings, Privacy }
+
+/** حالة الشاشة الرئيسية (تبقى محفوظة عند التنقل بين الأقسام) */
+class HomeVm {
+    var url by mutableStateOf("")
+    var meta by mutableStateOf<Meta?>(null)
+    var loading by mutableStateOf(false)
+    var audio by mutableStateOf(Prefs.audioDefault)
+    var sel by mutableStateOf<QOpt?>(null)
+    var msg by mutableStateOf("")
+    var added by mutableStateOf(false)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    fun options(): List<QOpt> {
+        val m = meta ?: return emptyList()
+        val all = m.options
+        if (Prefs.maxH == 0) return all
+        val f = all.filter { it.q == 0 || it.q <= Prefs.maxH }
+        return if (f.isNotEmpty()) f else listOf(all.last())
+    }
+
+    fun analyze() {
+        if (url.isBlank() || loading) return
+        scope.launch {
+            loading = true
+            meta = null
+            msg = ""
+            added = false
+            try {
+                val m = Engine.fetch(url.trim())
+                meta = m
+                audio = Prefs.audioDefault
+                sel = options().firstOrNull()
+            } catch (e: Exception) {
+                msg = "تعذّر قراءة الرابط. تأكد منه أو حدّث المحرّك من الإعدادات."
+            }
+            loading = false
+        }
+    }
+
+    fun start() {
+        val m = meta ?: return
+        Dl.add(m, url.trim(), audio, sel, Prefs.audioFmt)
+        meta = null
+        url = ""
+        added = true
+        msg = ""
+    }
+}
+
 @Composable
-fun Root(sharedUrl: String) {
+fun Root() {
     val dark = Prefs.dark
     val scheme = if (dark) darkColorScheme(primary = Purple, background = Color(0xFF0B0B1A), surface = Color(0xFF16162B), onBackground = Color.White, onSurface = Color.White)
     else lightColorScheme(primary = Purple, background = Color(0xFFF6F5FF), surface = Color.White)
     var splash by remember { mutableStateOf(true) }
-    var settings by remember { mutableStateOf(false) }
+    var scr by remember { mutableStateOf(Scr.Home) }
+    var showExit by remember { mutableStateOf(false) }
+    val vm = remember { HomeVm() }
+    val ctx = LocalContext.current
+    val pending = MainActivity.pendingUrl
+
+    LaunchedEffect(pending, SahabApp.ready, splash) {
+        if (pending.isNotBlank() && SahabApp.ready && !splash) {
+            vm.url = pending
+            scr = Scr.Home
+            MainActivity.pendingUrl = ""
+            vm.analyze()
+        }
+    }
+
+    // زر الرجوع: يرجع للشاشة السابقة، ومن الرئيسية يسأل قبل المغادرة
+    BackHandler(enabled = !splash) {
+        when {
+            showExit -> showExit = false
+            scr == Scr.Privacy -> scr = Scr.Settings
+            scr != Scr.Home -> scr = Scr.Home
+            else -> showExit = true
+        }
+    }
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = scheme) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Crossfade(if (splash) 0 else if (settings) 2 else 1, label = "nav") {
-                    when (it) {
-                        0 -> Splash(SahabApp.ready) { splash = false }
-                        1 -> Home(sharedUrl) { settings = true }
-                        else -> { SettingsScreen { settings = false } }
+                Crossfade(splash, label = "splash") { isSplash ->
+                    if (isSplash) {
+                        Splash(SahabApp.ready) { splash = false }
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f)) {
+                                Crossfade(scr, label = "nav") { s ->
+                                    when (s) {
+                                        Scr.Home -> Home(vm) { scr = Scr.Downloads }
+                                        Scr.Downloads -> DownloadsScreen()
+                                        Scr.Settings -> SettingsScreen { scr = Scr.Privacy }
+                                        Scr.Privacy -> PrivacyScreen { scr = Scr.Settings }
+                                    }
+                                }
+                            }
+                            if (scr != Scr.Privacy) AppBar(scr) { scr = it }
+                        }
                     }
+                }
+                if (showExit) {
+                    AlertDialog(
+                        onDismissRequest = { showExit = false },
+                        title = { Text("مغادرة التطبيق") },
+                        text = {
+                            Text(
+                                if (Dl.hasActive()) "هل أنت متأكد من مغادرة التطبيق؟\nالتحميلات الجارية ستتوقف مؤقتاً وتكمل عند فتح التطبيق من جديد."
+                                else "هل أنت متأكد من مغادرة التطبيق؟"
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                Dl.pauseAll()
+                                showExit = false
+                                (ctx as? Activity)?.finish()
+                            }) { Text("مغادرة") }
+                        },
+                        dismissButton = { TextButton(onClick = { showExit = false }) { Text("البقاء") } }
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+fun AppBar(cur: Scr, go: (Scr) -> Unit) {
+    val active = Dl.items.count { it.state == St.RUNNING || it.state == St.QUEUED }
+    val colors = NavigationBarItemDefaults.colors(
+        indicatorColor = Purple.copy(alpha = 0.25f), selectedIconColor = Purple, selectedTextColor = Purple
+    )
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        NavigationBarItem(
+            selected = cur == Scr.Home, onClick = { go(Scr.Home) }, colors = colors,
+            icon = { Icon(Icons.Default.Download, null) }, label = { Text("تحميل") }
+        )
+        NavigationBarItem(
+            selected = cur == Scr.Downloads, onClick = { go(Scr.Downloads) }, colors = colors,
+            icon = {
+                BadgedBox(badge = { if (active > 0) Badge { Text("" + active) } }) {
+                    Icon(Icons.Default.FolderOpen, null)
+                }
+            },
+            label = { Text("التحميلات") }
+        )
+        NavigationBarItem(
+            selected = cur == Scr.Settings, onClick = { go(Scr.Settings) }, colors = colors,
+            icon = { Icon(Icons.Default.Settings, null) }, label = { Text("الإعدادات") }
+        )
+    }
+}
+
+// ================= شعار صنع في العراق (ألوان متحركة بدون العلم) =================
+@Composable
+fun MadeInIraq(modifier: Modifier = Modifier) {
+    val inf = rememberInfiniteTransition(label = "iq")
+    val x by inf.animateFloat(0f, 500f, infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Reverse), label = "x")
+    val red = Color(0xFFE11D2E)
+    val green = Color(0xFF16A34A)
+    val textBrush = Brush.linearGradient(
+        listOf(red, Color.White, green, Color.White, red),
+        start = Offset(x, 0f), end = Offset(x + 260f, 0f), tileMode = TileMode.Mirror
+    )
+    val borderBrush = Brush.linearGradient(
+        listOf(red, Color.White, Color(0xFF111111), green, Color.White, red),
+        start = Offset(-x, 0f), end = Offset(-x + 420f, 0f), tileMode = TileMode.Mirror
+    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).background(Color(0x22000000))
+                .border(1.5.dp, borderBrush, RoundedCornerShape(50))
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("♥", style = TextStyle(brush = textBrush, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+            Spacer(Modifier.width(8.dp))
+            Text("صنع في العراق", style = TextStyle(brush = textBrush, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("MADE IN IRAQ", style = TextStyle(brush = textBrush, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Medium))
     }
 }
 
@@ -116,6 +282,7 @@ fun Splash(ready: Boolean, onDone: () -> Unit) {
             Text(if (done && !ready) "جاري تجهيز المحرّك..." else "تحميل أي فيديو، بكل بساطة",
                 color = Color.White.copy(0.55f), fontSize = 12.sp)
         }
+        MadeInIraq(Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp).alpha(t.value))
     }
 }
 
@@ -130,58 +297,36 @@ fun AnimatedTitle() {
 }
 
 @Composable
-fun Home(sharedUrl: String, openSettings: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
+fun Home(vm: HomeVm, goDownloads: () -> Unit) {
     val clip = LocalClipboardManager.current
-    var url by remember { mutableStateOf(sharedUrl) }
-    var meta by remember { mutableStateOf<Meta?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var audio by remember { mutableStateOf(Prefs.audioDefault) }
-    var height by remember { mutableStateOf(0) }
-    var progress by remember { mutableStateOf<Float?>(null) }
-    var msg by remember { mutableStateOf("") }
-    val saved = remember { mutableStateListOf<String>() }
-
-    fun analyze() {
-        if (url.isBlank()) return
-        scope.launch {
-            loading = true
-            meta = null
-            msg = ""
-            try {
-                val m = Engine.fetch(url.trim())
-                meta = m
-                val opts = m.heights.filter { Prefs.maxH == 0 || it <= Prefs.maxH }
-                height = opts.firstOrNull() ?: 0
-            } catch (e: Exception) {
-                msg = "تعذّر قراءة الرابط. تأكد منه أو حدّث المحرّك من الإعدادات."
-            }
-            loading = false
-        }
-    }
-    LaunchedEffect(SahabApp.ready) { if (SahabApp.ready && sharedUrl.isNotBlank()) analyze() }
-
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedTitle()
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, null) }
-        }
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
+        AnimatedTitle()
         Text("يوتيوب • فيسبوك • انستغرام • تيك توك", fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground.copy(0.6f))
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
-            value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(),
+            value = vm.url, onValueChange = { vm.url = it }, modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("الصق رابط الفيديو هنا") }, singleLine = true, shape = RoundedCornerShape(18.dp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            trailingIcon = { IconButton(onClick = { clip.getText()?.text?.let { url = it } }) { Icon(Icons.Default.ContentPaste, null) } }
+            trailingIcon = { IconButton(onClick = { clip.getText()?.text?.let { vm.url = it } }) { Icon(Icons.Default.ContentPaste, null) } }
         )
         Spacer(Modifier.height(12.dp))
-        GradientButton(if (loading) "جاري التحليل..." else "تحليل الرابط", enabled = !loading && SahabApp.ready) { analyze() }
-        if (msg.isNotEmpty()) Text(msg, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+        GradientButton(if (vm.loading) "جاري التحليل..." else "تحليل الرابط", enabled = !vm.loading && SahabApp.ready) { vm.analyze() }
+        if (vm.msg.isNotEmpty()) Text(vm.msg, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
 
-        AnimatedVisibility(meta != null, enter = fadeIn() + expandVertically()) {
-            meta?.let { m ->
+        if (vm.added) {
+            Card(Modifier.padding(top = 16.dp).fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, null, tint = Cyan)
+                    Spacer(Modifier.width(10.dp))
+                    Text("أُضيف إلى التحميلات", Modifier.weight(1f))
+                    TextButton(onClick = goDownloads) { Text("عرض") }
+                }
+            }
+        }
+
+        AnimatedVisibility(vm.meta != null, enter = fadeIn() + expandVertically()) {
+            vm.meta?.let { m ->
                 Column(Modifier.padding(top = 20.dp)) {
                     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface)) {
                         Column {
@@ -194,50 +339,27 @@ fun Home(sharedUrl: String, openSettings: () -> Unit) {
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!audio, { audio = false }, { Text("فيديو MP4") }, leadingIcon = { Icon(Icons.Default.Movie, null, Modifier.size(18.dp)) })
-                        FilterChip(audio, { audio = true }, { Text("صوت ${Prefs.audioFmt.uppercase()}") }, leadingIcon = { Icon(Icons.Default.MusicNote, null, Modifier.size(18.dp)) })
+                        FilterChip(!vm.audio, { vm.audio = false }, { Text("فيديو MP4") }, leadingIcon = { Icon(Icons.Default.Movie, null, Modifier.size(18.dp)) })
+                        FilterChip(vm.audio, { vm.audio = true }, { Text("صوت " + Prefs.audioFmt.uppercase()) }, leadingIcon = { Icon(Icons.Default.MusicNote, null, Modifier.size(18.dp)) })
                     }
-                    if (!audio) {
-                        val opts = m.heights.filter { Prefs.maxH == 0 || it <= Prefs.maxH }
-                        Spacer(Modifier.height(8.dp))
+                    if (!vm.audio) {
+                        Spacer(Modifier.height(10.dp))
+                        Text("الجودات المتوفرة فعلاً في هذا الفيديو", fontSize = 12.sp, color = Color.Gray)
+                        Spacer(Modifier.height(6.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            opts.forEach { h -> FilterChip(height == h, { height = h }, { Text("${h}p") }) }
+                            vm.options().forEach { o ->
+                                FilterChip(vm.sel == o, { vm.sel = o }, { Text(if (o.q == 0) "أفضل جودة" else o.q.toString() + "p") })
+                            }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    GradientButton(if (progress != null) "جاري التحميل..." else "تحميل", enabled = progress == null) {
-                        scope.launch {
-                            progress = 0f
-                            msg = ""
-                            try {
-                                val name = Engine.download(ctx, url.trim(), audio, height, Prefs.audioFmt) { progress = it }
-                                saved.add(0, name)
-                                msg = "تم الحفظ في التحميلات/Sahab ✓"
-                            } catch (e: Exception) {
-                                msg = "فشل التحميل: ${e.message?.take(120)}"
-                            }
-                            progress = null
-                        }
-                    }
-                    progress?.let {
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().clip(CircleShape), color = Cyan)
-                        Text("${(it * 100).toInt()}%", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                    }
+                    GradientButton("تحميل") { vm.start() }
                 }
             }
         }
-        if (saved.size > 0) {
-            Spacer(Modifier.height(24.dp))
-            Text("تم تحميلها", fontWeight = FontWeight.Bold)
-            for (name in saved) {
-                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CheckCircle, null, tint = Cyan, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(name, maxLines = 1, fontSize = 13.sp)
-                }
-            }
-        }
+        Spacer(Modifier.height(32.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MadeInIraq() }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -248,60 +370,4 @@ fun GradientButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
             .background(if (enabled) Brand else Brush.linearGradient(listOf(Color.Gray, Color.DarkGray)))
             .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center
     ) { Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
-}
-
-// ================= الإعدادات =================
-@Composable
-fun SettingsScreen(back: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) { Icon(Icons.Default.ArrowForward, null) }
-            Text("الإعدادات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(16.dp))
-        Section("النوع الافتراضي") {
-            FilterChip(!Prefs.audioDefault, { Prefs.audioDefault = false; Prefs.save() }, { Text("فيديو") })
-            FilterChip(Prefs.audioDefault, { Prefs.audioDefault = true; Prefs.save() }, { Text("صوت") })
-        }
-        Section("صيغة الصوت") {
-            listOf("mp3", "m4a").forEach { f -> FilterChip(Prefs.audioFmt == f, { Prefs.audioFmt = f; Prefs.save() }, { Text(f.uppercase()) }) }
-        }
-        Section("أقصى جودة فيديو") {
-            listOf(0 to "الأعلى", 1080 to "1080p", 720 to "720p", 480 to "480p", 360 to "360p").forEach { (h, l) ->
-                FilterChip(Prefs.maxH == h, { Prefs.maxH = h; Prefs.save() }, { Text(l) })
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("الوضع الداكن", Modifier.weight(1f))
-            Switch(Prefs.dark, { Prefs.dark = it; Prefs.save() })
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("مكان الحفظ: التحميلات ‹ Sahab", fontSize = 13.sp, color = Color.Gray)
-        Spacer(Modifier.height(20.dp))
-        GradientButton("تحديث محرّك التحميل") {
-            scope.launch {
-                status = "جاري التحديث..."
-                status = try {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        YoutubeDL.getInstance().updateYoutubeDL(ctx)
-                    }
-                    "تم التحديث ✓"
-                } catch (e: Exception) {
-                    "فشل التحديث، تحقق من الإنترنت"
-                }
-            }
-        }
-        if (status.isNotEmpty()) Text(status, Modifier.padding(top = 8.dp), fontSize = 13.sp)
-        Spacer(Modifier.height(24.dp))
-        Text("سحاب • الإصدار 1.0\nللاستخدام الشخصي والمحتوى المسموح بتحميله فقط.", fontSize = 12.sp, color = Color.Gray)
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable RowScope.() -> Unit) {
-    Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
