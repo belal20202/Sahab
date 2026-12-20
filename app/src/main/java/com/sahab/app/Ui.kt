@@ -87,16 +87,15 @@ fun Splash(ready: Boolean, onDone: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.size(220.dp)) {
                 val k = size.width / 108f
-                // توهج نابض
                 drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = 0.55f * t.value), Color.Transparent)),
                     radius = size.width * (0.45f + 0.1f * pulse))
-                // حلقات تتسع
                 for (i in 0..1) {
                     val p = ((pulse + i * 0.5f) % 1f)
                     drawCircle(Cyan.copy(alpha = (1f - p) * 0.35f * t.value), radius = size.width * (0.3f + 0.25f * p), style = Stroke(3f))
                 }
                 val s = k * (0.6f + 0.4f * t.value)
-                val cx = size.width / 2; val cy = size.height / 2
+                val cx = size.width / 2
+                val cy = size.height / 2
                 withTransform({ translate(cx - 54 * s, cy - 54 * s); scale(s, s, pivot = Offset.Zero) }) {
                     drawPath(cloud, Color.White.copy(alpha = t.value))
                     withTransform({ translate(0f, 3f * sin(bob)) }) { drawPath(arrow, Purple.copy(alpha = t.value)) }
@@ -147,12 +146,17 @@ fun Home(sharedUrl: String, openSettings: () -> Unit) {
     fun analyze() {
         if (url.isBlank()) return
         scope.launch {
-            loading = true; meta = null; msg = ""
+            loading = true
+            meta = null
+            msg = ""
             try {
-                val m = Engine.fetch(url.trim()); meta = m
+                val m = Engine.fetch(url.trim())
+                meta = m
                 val opts = m.heights.filter { Prefs.maxH == 0 || it <= Prefs.maxH }
                 height = opts.firstOrNull() ?: 0
-            } catch (e: Exception) { msg = "تعذّر قراءة الرابط. تأكد منه أو حدّث المحرّك من الإعدادات." }
+            } catch (e: Exception) {
+                msg = "تعذّر قراءة الرابط. تأكد منه أو حدّث المحرّك من الإعدادات."
+            }
             loading = false
         }
     }
@@ -160,7 +164,8 @@ fun Home(sharedUrl: String, openSettings: () -> Unit) {
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedTitle(); Spacer(Modifier.weight(1f))
+            AnimatedTitle()
+            Spacer(Modifier.weight(1f))
             IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, null) }
         }
         Text("يوتيوب • فيسبوك • انستغرام • تيك توك", fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground.copy(0.6f))
@@ -202,11 +207,15 @@ fun Home(sharedUrl: String, openSettings: () -> Unit) {
                     Spacer(Modifier.height(16.dp))
                     GradientButton(if (progress != null) "جاري التحميل..." else "تحميل", enabled = progress == null) {
                         scope.launch {
-                            progress = 0f; msg = ""
+                            progress = 0f
+                            msg = ""
                             try {
                                 val name = Engine.download(ctx, url.trim(), audio, height, Prefs.audioFmt) { progress = it }
-                                saved.add(0, name); msg = "تم الحفظ في التحميلات/Sahab ✓"
-                            } catch (e: Exception) { msg = "فشل التحميل: ${e.message?.take(120)}" }
+                                saved.add(0, name)
+                                msg = "تم الحفظ في التحميلات/Sahab ✓"
+                            } catch (e: Exception) {
+                                msg = "فشل التحميل: ${e.message?.take(120)}"
+                            }
                             progress = null
                         }
                     }
@@ -218,4 +227,81 @@ fun Home(sharedUrl: String, openSettings: () -> Unit) {
                 }
             }
         }
-        if (saved.is
+        if (saved.size > 0) {
+            Spacer(Modifier.height(24.dp))
+            Text("تم تحميلها", fontWeight = FontWeight.Bold)
+            for (name in saved) {
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, null, tint = Cyan, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(name, maxLines = 1, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GradientButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (enabled) Brand else Brush.linearGradient(listOf(Color.Gray, Color.DarkGray)))
+            .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center
+    ) { Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+}
+
+// ================= الإعدادات =================
+@Composable
+fun SettingsScreen(back: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = back) { Icon(Icons.Default.ArrowForward, null) }
+            Text("الإعدادات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(16.dp))
+        Section("النوع الافتراضي") {
+            FilterChip(!Prefs.audioDefault, { Prefs.audioDefault = false; Prefs.save() }, { Text("فيديو") })
+            FilterChip(Prefs.audioDefault, { Prefs.audioDefault = true; Prefs.save() }, { Text("صوت") })
+        }
+        Section("صيغة الصوت") {
+            listOf("mp3", "m4a").forEach { f -> FilterChip(Prefs.audioFmt == f, { Prefs.audioFmt = f; Prefs.save() }, { Text(f.uppercase()) }) }
+        }
+        Section("أقصى جودة فيديو") {
+            listOf(0 to "الأعلى", 1080 to "1080p", 720 to "720p", 480 to "480p", 360 to "360p").forEach { (h, l) ->
+                FilterChip(Prefs.maxH == h, { Prefs.maxH = h; Prefs.save() }, { Text(l) })
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("الوضع الداكن", Modifier.weight(1f))
+            Switch(Prefs.dark, { Prefs.dark = it; Prefs.save() })
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("مكان الحفظ: التحميلات ‹ Sahab", fontSize = 13.sp, color = Color.Gray)
+        Spacer(Modifier.height(20.dp))
+        GradientButton("تحديث محرّك التحميل") {
+            scope.launch {
+                status = "جاري التحديث..."
+                status = try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        YoutubeDL.getInstance().updateYoutubeDL(ctx)
+                    }
+                    "تم التحديث ✓"
+                } catch (e: Exception) {
+                    "فشل التحديث، تحقق من الإنترنت"
+                }
+            }
+        }
+        if (status.isNotEmpty()) Text(status, Modifier.padding(top = 8.dp), fontSize = 13.sp)
+        Spacer(Modifier.height(24.dp))
+        Text("سحاب • الإصدار 1.0\nللاستخدام الشخصي والمحتوى المسموح بتحميله فقط.", fontSize = 12.sp, color = Color.Gray)
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable RowScope.() -> Unit) {
+    Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
