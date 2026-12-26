@@ -106,6 +106,8 @@ class Main : ComponentActivity() {
             Text("S A H A B", color = Color.White.copy(.7f))
             Spacer(Modifier.height(32.dp))
             content()
+            Spacer(Modifier.height(32.dp))
+            MadeInIraq(Color.White)
         }
     }
 
@@ -123,7 +125,7 @@ class Main : ComponentActivity() {
 
         LaunchedEffect(Unit) { while (true) { json = Store.json(); delay(700) } }
         LaunchedEffect(shared) {
-            if (shared != "") { link = Regex("https?://\\S+").find(shared)?.value ?: shared; tab = 0; shared = "" }
+            if (shared != "") { link = Regex("https?://\\S+").find(shared)?.value ?: shared; video = null; tab = 0; shared = "" }
         }
         BackHandler(tab != 0) { tab = 0 }
 
@@ -172,11 +174,9 @@ class Main : ComponentActivity() {
             }, label = "") { page ->
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                        .background(Brush.linearGradient(listOf(A, B))).padding(24.dp)) {
-                        Text(if (page == 0) "☁ سحاب" else names[page], color = Color.White,
-                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    }
+                    Header(if (page == 0) "سحاب" else names[page])
+                    if (page == 0) Platforms()
+                    if (page == 2) MadeInIraq(MaterialTheme.colorScheme.onBackground)
                     when (page) {
                         0 -> {
                             Panel {
