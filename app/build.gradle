@@ -1,5 +1,13 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'org.jetbrains.kotlin.plugin.compose' }
 delete file('src/main/java/Com/Sahab'), file('src/main/assets/index.html')
+
+// ينقل logo.png من الصفحة الرئيسية إلى مكان الأيقونة
+def logo = rootProject.file('logo.png')
+if (logo.exists()) {
+ file('src/main/res/drawable-nodpi').mkdirs()
+ file('src/main/res/drawable-nodpi/logo.png').bytes = logo.bytes
+}
+
 def font = file('src/main/assets/font.ttf')
 if (!font.exists()) try {
  font.parentFile.mkdirs()
