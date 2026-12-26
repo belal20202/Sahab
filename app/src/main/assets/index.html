@@ -1,47 +1,175 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{margin:0;font-family:sans-serif;background:#f1f6f6;color:#23404a}
-main{padding:16px 16px 90px}section{display:none}section.on{display:block}
-.card{background:#fff;border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 4px 16px #3d7c8c18}
-button{border:0;border-radius:14px;padding:12px 16px;margin:4px;background:#3d7c8c;color:#fff;font-size:15px}
-.soft{background:#dcebec;color:#23404a}
-input{box-sizing:border-box;width:100%;padding:14px;border:1px solid #bcd6d9;border-radius:14px;direction:ltr}
-progress{width:100%;accent-color:#3d7c8c}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;padding:6px}nav button{flex:1}
-#splash,#pick{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#3d7c8c,#9cc5c9);color:#fff}
-#pick button{background:#fff;color:#23404a;width:220px}
-h1{font-size:60px;margin:8px;animation:float 2s ease-in-out infinite}
-.cloud{font-size:80px;animation:float 2s .3s ease-in-out infinite}
-.bar{width:180px;height:5px;background:#fff4;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#fff;animation:load 2.6s forwards}
-@keyframes float{50%{transform:translateY(-10px)}}@keyframes load{from{width:0}to{width:100%}}
+@font-face{font-family:V;src:url(font.ttf)}
+:root{--bg:#f4f3fb;--card:#fff;--text:#282a4a;--soft:#eae8f8;--main:#6366b5;--mint:#7cc7bd}
+body.dark{--bg:#141526;--card:#1f2139;--text:#e8e8f6;--soft:#2b2e4e;--main:#8a8ddb}
+*{box-sizing:border-box;font-family:V,sans-serif}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.8}
+header{background:linear-gradient(135deg,var(--main),var(--mint));color:#fff;padding:22px;border-radius:0 0 30px 30px;font-size:28px;font-weight:800}
+main{padding:4px 14px 100px}
+.card{background:var(--card);border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 8px 24px #2a2a6014;overflow-wrap:anywhere}
+button,select,input{font-size:15px;border:0;border-radius:14px;padding:11px 16px;margin:4px 2px;background:var(--soft);color:var(--text)}
+button{font-weight:600}button:active{transform:scale(.96)}
+.go{background:linear-gradient(135deg,var(--main),var(--mint));color:#fff}
+input[type=url]{width:100%;direction:ltr}
+img{width:100%;border-radius:16px}
+progress{width:100%;accent-color:var(--main)}
+nav{position:fixed;bottom:10px;left:10px;right:10px;display:flex;background:var(--card);border-radius:22px;padding:6px;box-shadow:0 8px 30px #0003}
+nav button{flex:1;background:none;font-size:12px;padding:6px}
+nav button.on{background:var(--soft);color:var(--main)}
+.full{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;background:linear-gradient(160deg,#23254a,#5b5ea8,#6fbcb4);background-size:100% 200%;animation:sky 5s ease infinite alternate}
+.full button{width:230px;background:#fff;color:#282a4a;margin:7px}
+.logo{width:150px;animation:float 2.4s ease-in-out infinite}
+.arrow{animation:drop 1.4s ease-in infinite}
+.name{font-size:64px;font-weight:900;margin:0;background:linear-gradient(90deg,#fff,#a8f0e4,#fff);background-size:200%;-webkit-background-clip:text;color:transparent;animation:shine 2s linear infinite,rise 1s}
+.dots i{display:inline-block;width:10px;height:10px;margin:4px;border-radius:50%;background:#fff;animation:dot 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes sky{to{background-position:0 100%}}
+@keyframes float{50%{transform:translateY(-14px)}}
+@keyframes drop{0%{transform:translateY(-12px);opacity:0}50%{opacity:1}100%{transform:translateY(10px);opacity:0}}
+@keyframes shine{to{background-position:-200%}}
+@keyframes rise{from{opacity:0;transform:translateY(30px)}}
+@keyframes dot{50%{transform:translateY(-9px);opacity:.4}}
 </style>
-<div id="pick" hidden><h1>سحاب</h1><button onclick="choose('ar')">العربية</button><button onclick="choose('ku')">کوردی</button><button onclick="choose('en')">English</button></div>
-<div id="splash"><div class="cloud">☁️</div><h1>سحاب</h1><p>Sahab</p><div class="bar"><i></i></div></div>
+
+<div id="splash" class="full">
+  <svg class="logo" viewBox="0 0 120 100">
+    <path fill="#fff" d="M30 68C14 68 10 57 10 50c0-9 8-16 18-15C30 20 42 12 58 12c15 0 26 9 29 22 13-1 23 6 23 18 0 9-8 16-19 16Z"/>
+    <path class="arrow" fill="#6366b5" d="M52 36h14v22h12L59 80 40 58h12Z"/>
+  </svg>
+  <h1 class="name">سحاب</h1><p>S A H A B</p>
+  <div class="dots"><i></i><i></i><i></i></div>
+</div>
+
+<div id="pick" class="full" hidden>
+  <h1 class="name">سحاب</h1><p>اختر لغتك · زمانەکەت هەڵبژێرە · Choose language</p>
+  <button onclick="choose('ar')">العربية</button>
+  <button onclick="choose('ku')">کوردی</button>
+  <button onclick="choose('en')">English</button>
+</div>
+
+<header>☁️ سحاب</header>
 <main>
-<section id="home" class="on"><div class="card"><h2 data-t="title"></h2><input id="url" placeholder="https://"><p><button class="soft" data-t="paste" onclick="url.value=app.paste()"></button></p><button data-t="video" onclick="go(false)"></button><button data-t="audio" onclick="go(true)"></button><p id="msg"></p><small data-t="rights"></small></div></section>
-<section id="dl"><div id="list"></div></section>
-<section id="priv"><div class="card"><h2 data-t="priv"></h2><div id="policy"></div></div></section>
+  <section id="home">
+    <div class="card">
+      <b data-t="title"></b>
+      <input id="link" type="url" placeholder="https://">
+      <button data-t="paste" onclick="$('link').value=app.paste()"></button>
+      <button data-t="preview" onclick="preview()"></button>
+      <p><span data-t="quality"></span>
+        <select id="q"><option value="360">360p</option><option value="720">720p</option><option value="1080">1080p</option></select></p>
+      <button class="go" data-t="video" onclick="go(false)"></button>
+      <button class="go" data-t="audio" onclick="go(true)"></button>
+      <p id="msg"></p><small data-t="rights"></small>
+    </div>
+    <div class="card" id="info" hidden></div>
+  </section>
+  <section id="dl" hidden><div id="list"></div></section>
+  <section id="set" hidden>
+    <div class="card">
+      <p><button id="dark" onclick="toggle('dark')"></button></p>
+      <p><button id="wifi" onclick="toggle('wifi')"></button></p>
+      <p><button data-t="clear" onclick="app.clear();draw()"></button></p>
+      <small>سحاب · Sahab 1.3</small>
+    </div>
+  </section>
+  <section id="priv" hidden><div class="card" id="policy"></div></section>
 </main>
-<nav><button class="soft" data-t="home" onclick="tab('home')"></button><button class="soft" data-t="dl" onclick="tab('dl')"></button><button class="soft" data-t="priv" onclick="tab('priv')"></button></nav>
+<nav>
+  <button id="n-home" onclick="tab('home')">🏠<br><span data-t="home"></span></button>
+  <button id="n-dl" onclick="tab('dl')">⬇️<br><span data-t="dl"></span></button>
+  <button id="n-set" onclick="tab('set')">⚙️<br><span data-t="set"></span></button>
+  <button id="n-priv" onclick="tab('priv')">🔒<br><span data-t="priv"></span></button>
+</nav>
+
 <script>
-const T={
-ar:{title:'حمّل من يوتيوب وفيسبوك وانستغرام وتيك توك وX',paste:'لصق الرابط',video:'تحميل فيديو',audio:'تحميل صوت',home:'الرئيسية',dl:'التحميلات',priv:'سياسة الخصوصية',bad:'الرابط غير مدعوم',ok:'بدأ التحميل',rights:'حمّل فقط ما تملكه أو لديك إذن بتحميله.',empty:'لا توجد تحميلات',pause:'إيقاف',resume:'استئناف',cancel:'إلغاء',run:'جارٍ التحميل',wait:'جارٍ التحضير',done:'اكتمل (Download/Sahab)',error:'فشل التحميل',
-p:['لا يجمع التطبيق أي بيانات شخصية، ولا يتطلب حساباً، ولا يحتوي إعلانات أو أدوات تتبع.','الروابط وسجل التحميل واللغة تُحفظ على جهازك فقط.','يتصل التطبيق بالإنترنت للتحميل من المنصة التي تختارها ولتحديث أداة التحميل من GitHub. تخضع هذه الخدمات لسياساتها.','الأذونات: الإنترنت، والإشعارات لعرض التقدم، والعمل في الخلفية لإكمال التحميل.','الملفات تُحفظ في Download/Sahab ويمكنك حذفها متى شئت.','أنت مسؤول عن احترام حقوق أصحاب المحتوى وشروط المنصات.']},
-ku:{title:'دابەزاندن لە یوتیوب، فەیسبووک، ئینستاگرام، تیکتۆک و X',paste:'لکاندنی بەستەر',video:'دابەزاندنی ڤیدیۆ',audio:'دابەزاندنی دەنگ',home:'سەرەکی',dl:'دابەزاندنەکان',priv:'سیاسەتی تایبەتێتی',bad:'بەستەرەکە پشتگیری ناکرێت',ok:'دابەزاندن دەستی پێکرد',rights:'تەنها ئەوە دابەزێنە کە هی خۆتە یان مۆڵەتت هەیە.',empty:'هیچ دابەزاندنێک نییە',pause:'وەستان',resume:'بەردەوامبوون',cancel:'هەڵوەشاندنەوە',run:'دادەبەزێت',wait:'ئامادە دەکرێت',done:'تەواو بوو (Download/Sahab)',error:'سەرکەوتوو نەبوو',
-p:['ئەپەکە هیچ زانیارییەکی کەسی کۆناکاتەوە، هەژمار و ڕیکلام و شوێنکەوتنی تێدا نییە.','بەستەر و مێژووی دابەزاندن و زمان تەنها لەسەر ئامێرەکەت دەمێننەوە.','ئەپەکە تەنها بۆ دابەزاندن لەو سەکۆیەی هەڵیدەبژێریت و نوێکردنەوەی ئامرازەکە لە GitHub پەیوەندی بە ئینتەرنێتەوە دەکات.','مۆڵەتەکان: ئینتەرنێت، ئاگادارکردنەوە، و کارکردن لە پاشبنەما.','فایلەکان لە Download/Sahab پاشەکەوت دەکرێن و دەتوانیت بیانسڕیتەوە.','تۆ بەرپرسیت لە ڕێزگرتنی مافی خاوەن ناوەڕۆک و مەرجی سەکۆکان.']},
-en:{title:'Download from YouTube, Facebook, Instagram, TikTok and X',paste:'Paste link',video:'Download video',audio:'Download audio',home:'Home',dl:'Downloads',priv:'Privacy Policy',bad:'Unsupported link',ok:'Download started',rights:'Only download what you own or have permission to save.',empty:'No downloads yet',pause:'Pause',resume:'Resume',cancel:'Cancel',run:'Downloading',wait:'Preparing',done:'Done (Download/Sahab)',error:'Failed',
-p:['The app collects no personal data, needs no account and has no ads or trackers.','Links, download history and language stay on your device.','It uses the internet only to download from the platform you choose and to update its download engine from GitHub. Those services have their own policies.','Permissions: internet, notifications for progress, and background work to finish downloads.','Files are saved in Download/Sahab and you can delete them anytime.','You are responsible for respecting creators’ rights and platform terms.']}};
-let L;const $=id=>document.getElementById(id),el=(t,x)=>{const e=document.createElement(t);e.textContent=x||'';return e};
-function apply(){const l=app.lang()||'ar';L=T[l];document.documentElement.dir=l=='en'?'ltr':'rtl';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=L[e.dataset.t]);$('policy').replaceChildren(...L.p.map(x=>el('p',x)));draw()}
-function choose(l){app.setLang(l);$('pick').hidden=true;apply()}
-function tab(t){document.querySelectorAll('section').forEach(s=>s.className=s.id==t?'on':'')}
-function go(a){const u=($('url').value.match(/https?:\/\/\S+/)||[''])[0];let h='';try{h=new URL(u).hostname}catch(e){}
-if(!/(^|\.)(youtube\.com|youtu\.be|facebook\.com|fb\.watch|instagram\.com|tiktok\.com|x\.com|twitter\.com)$/.test(h)){$('msg').textContent=L.bad;return}
-app.add(u,a);$('msg').textContent=L.ok;$('url').value='';tab('dl')}
-function draw(){const a=JSON.parse(app.list()).filter(x=>x.state!='cancel').reverse();
-$('list').replaceChildren(...(a.length?a.map(x=>{const c=el('div');c.className='card';const p=el('progress');p.max=100;p.value=x.pct;c.append(el('div',x.name),p,el('div',L[x.state]+' '+x.pct+'%'));
-const acts={run:['pause','cancel'],wait:['pause','cancel'],pause:['resume','cancel'],error:['resume','cancel'],done:[]}[x.state];
-acts.forEach(k=>{const b=el('button',L[k]);b.onclick=()=>app.act(k,x.id);c.append(b)});return c}):[el('p',L.empty)]))}
-apply();setInterval(draw,1000);
-setTimeout(()=>{$('splash').remove();if(!app.lang())$('pick').hidden=false},2800);
+const $=id=>document.getElementById(id);
+const I={ar:0,ku:1,en:2};
+const S={
+title:['ضع رابط يوتيوب أو فيسبوك أو انستغرام أو تيك توك أو X','بەستەری یوتیوب، فەیسبووک، ئینستاگرام، تیکتۆک یان X دابنێ','Paste a YouTube, Facebook, Instagram, TikTok or X link'],
+paste:['📋 لصق','📋 لکاندن','📋 Paste'],preview:['👁 معاينة','👁 پێشبینین','👁 Preview'],
+quality:['الجودة:','کوالێتی:','Quality:'],video:['🎬 تحميل فيديو','🎬 دابەزاندنی ڤیدیۆ','🎬 Video'],audio:['🎵 تحميل صوت','🎵 دابەزاندنی دەنگ','🎵 Audio'],
+rights:['حمّل فقط ما تملكه أو لديك إذن به.','تەنها ئەوە دابەزێنە کە مۆڵەتت هەیە.','Only download what you have permission to save.'],
+home:['الرئيسية','سەرەکی','Home'],dl:['التحميلات','دابەزاندنەکان','Downloads'],set:['الإعدادات','ڕێکخستنەکان','Settings'],priv:['الخصوصية','تایبەتێتی','Privacy'],
+dark:['🌙 الوضع الليلي','🌙 دۆخی شەو','🌙 Dark mode'],wifi:['📶 التحميل عبر Wi-Fi فقط','📶 تەنها بە Wi-Fi','📶 Wi-Fi only'],
+clear:['🗑 مسح السجل','🗑 سڕینەوەی مێژوو','🗑 Clear history'],empty:['لا توجد تحميلات','هیچ دابەزاندنێک نییە','No downloads yet'],
+load:['جارٍ جلب المعلومات…','زانیاری دەهێنرێت…','Loading…'],bad:['الرابط غير مدعوم','بەستەرەکە پشتگیری ناکرێت','Unsupported link'],
+pause:['إيقاف','وەستان','Pause'],resume:['استئناف','بەردەوامبوون','Resume'],cancel:['إلغاء','هەڵوەشاندنەوە','Cancel'],
+open:['فتح','کردنەوە','Open'],share:['مشاركة','هاوبەشکردن','Share'],del:['حذف من السجل','سڕینەوە لە مێژوو','Remove'],
+run:['جارٍ التحميل','دادەبەزێت','Downloading'],wait:['جارٍ التحضير','ئامادە دەکرێت','Preparing'],done:['اكتمل','تەواو بوو','Done'],
+error:['فشل التحميل','سەرکەوتوو نەبوو','Failed'],private:['المحتوى خاص أو يتطلب تسجيل دخول','ناوەڕۆکەکە تایبەتە یان چوونەژوورەوەی دەوێت','Private or login required'],
+net:['تحقق من الإنترنت','ئینتەرنێتەکەت بپشکنە','Check your internet'],space:['لا توجد مساحة كافية','بۆشایی پێویست نییە','Not enough space']
+};
+const P=[
+['لا يجمع التطبيق أي بيانات شخصية، ولا يتطلب حساباً، ولا يحتوي إعلانات أو تتبعاً.','الروابط والسجل والإعدادات تُحفظ على جهازك فقط.','يتصل بالإنترنت لجلب المعاينة والتحميل من المنصة التي تختارها ولتحديث أداة التحميل من GitHub، وتخضع هذه الخدمات لسياساتها.','الأذونات: الإنترنت وحالة الشبكة والإشعارات والعمل في الخلفية.','الملفات تُحفظ في Download/Sahab ويمكنك حذفها متى شئت.','أنت مسؤول عن احترام حقوق أصحاب المحتوى وشروط المنصات.'],
+['ئەپەکە زانیاری کەسی کۆناکاتەوە و هەژمار و ڕیکلام و شوێنکەوتنی نییە.','بەستەر و مێژوو و ڕێکخستنەکان تەنها لەسەر ئامێرەکەتن.','بۆ پێشبینین و دابەزاندن و نوێکردنەوەی ئامرازەکە لە GitHub پەیوەندی بە ئینتەرنێتەوە دەکات، و ئەو خزمەتگوزارییانە سیاسەتی خۆیان هەیە.','مۆڵەتەکان: ئینتەرنێت، باری تۆڕ، ئاگادارکردنەوە و کارکردن لە پاشبنەما.','فایلەکان لە Download/Sahab پاشەکەوت دەکرێن.','تۆ بەرپرسیت لە ڕێزگرتنی مافی خاوەن ناوەڕۆک و مەرجی سەکۆکان.'],
+['The app collects no personal data and has no account, ads or tracking.','Links, history and settings stay on your device.','It connects to the internet to preview and download from the platform you choose and to update its engine from GitHub. Those services have their own policies.','Permissions: internet, network state, notifications and background work.','Files are saved in Download/Sahab and you can delete them anytime.','You are responsible for respecting creators’ rights and platform terms.']];
+
+let n=0,drawn='';
+const L=k=>(S[k]||S.error)[n];
+function el(tag,text,fn){const e=document.createElement(tag);e.textContent=text||'';if(fn)e.onclick=fn;return e}
+function apply(){
+  const l=app.get('lang')||'ar';n=I[l];
+  document.documentElement.dir=l=='en'?'ltr':'rtl';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=L(e.dataset.t));
+  $('policy').replaceChildren(...P[n].map(x=>el('p','• '+x)));
+  settings();drawn='';draw();
+}
+function settings(){
+  document.body.className=app.get('dark')=='1'?'dark':'';
+  ['dark','wifi'].forEach(k=>$(k).textContent=L(k)+(app.get(k)=='1'?' ✅':' ⬜'));
+}
+function toggle(k){app.set(k,app.get(k)=='1'?'0':'1');settings()}
+function choose(l){app.set('lang',l);$('pick').hidden=true;apply()}
+function tab(t){['home','dl','set','priv'].forEach(x=>{$(x).hidden=x!=t;$('n-'+x).className=x==t?'on':''})}
+function valid(){
+  const u=($('link').value.match(/https?:\/\/\S+/)||[''])[0];
+  let h='';try{h=new URL(u).hostname}catch(e){}
+  const ok=/(^|\.)(youtube\.com|youtu\.be|facebook\.com|fb\.watch|instagram\.com|tiktok\.com|x\.com|twitter\.com)$/.test(h);
+  $('msg').textContent=ok?'':L('bad');
+  return ok?u:null;
+}
+function preview(){const u=valid();if(!u)return;$('msg').textContent=L('load');app.info(u)}
+function onInfo(o){
+  $('msg').textContent=o.err?L(o.err):'';
+  $('info').hidden=!!o.err;
+  if(o.err)return;
+  const img=el('img');img.src=o.img;
+  const time=Math.floor(o.sec/60)+':'+String(o.sec%60).padStart(2,'0');
+  $('info').replaceChildren(img,el('b',o.title),el('p','⏱ '+time+(o.size>0?'  💾 ≈ '+(o.size/1048576).toFixed(1)+' MB':'')));
+}
+function go(audio){
+  const u=valid();if(!u)return;
+  app.add(u,audio,$('q').value);
+  $('link').value='';$('info').hidden=true;tab('dl');
+}
+function draw(){
+  const data=app.list();if(data==drawn)return;drawn=data;
+  const a=JSON.parse(data).filter(x=>x.state!='cancel').reverse();
+  $('list').replaceChildren(...a.map(x=>{
+    const c=el('div');c.className='card';
+    const p=el('progress');p.max=100;p.value=x.pct;
+    c.append(el('b',(x.audio?'🎵 ':'🎬 ')+x.name),p,el('div',L(x.state=='error'?x.err:x.state)+' · '+x.pct+'%'));
+    const act=k=>c.append(el('button',L(k),()=>app.act(k,x.id)));
+    if(x.state=='run'||x.state=='wait'){act('pause');act('cancel')}
+    else{
+      if(x.state=='done')c.append(el('button',L('open'),()=>app.open(x.id,false)),el('button',L('share'),()=>app.open(x.id,true)));
+      else{act('resume');act('cancel')}
+      c.append(el('button',L('del'),()=>{app.remove(x.id);draw()}));
+    }
+    return c;
+  }));
+  if(!a.length){const e=el('div',L('empty'));e.className='card';$('list').append(e)}
+}
+$('q').value=app.get('q')||'720';
+$('q').onchange=()=>app.set('q',$('q').value);
+apply();tab('home');
+setInterval(()=>{
+  draw();
+  const s=app.shared();if(s){$('link').value=(s.match(/https?:\/\/\S+/)||[s])[0];tab('home')}
+},1000);
+setTimeout(()=>{$('splash').hidden=true;$('pick').hidden=!!app.get('lang')},3200);
 </script>
