@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font-family:sans-serif;background:#f1f6f6;color:#23404a}
+main{padding:16px 16px 90px}section{display:none}section.on{display:block}
+.card{background:#fff;border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 4px 16px #3d7c8c18}
+button{border:0;border-radius:14px;padding:12px 16px;margin:4px;background:#3d7c8c;color:#fff;font-size:15px}
+.soft{background:#dcebec;color:#23404a}
+input{box-sizing:border-box;width:100%;padding:14px;border:1px solid #bcd6d9;border-radius:14px;direction:ltr}
+progress{width:100%;accent-color:#3d7c8c}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;padding:6px}nav button{flex:1}
+#splash,#pick{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#3d7c8c,#9cc5c9);color:#fff}
+#pick button{background:#fff;color:#23404a;width:220px}
+h1{font-size:60px;margin:8px;animation:float 2s ease-in-out infinite}
+.cloud{font-size:80px;animation:float 2s .3s ease-in-out infinite}
+.bar{width:180px;height:5px;background:#fff4;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#fff;animation:load 2.6s forwards}
+@keyframes float{50%{transform:translateY(-10px)}}@keyframes load{from{width:0}to{width:100%}}
+</style>
+<div id="pick" hidden><h1>سحاب</h1><button onclick="choose('ar')">العربية</button><button onclick="choose('ku')">کوردی</button><button onclick="choose('en')">English</button></div>
+<div id="splash"><div class="cloud">☁️</div><h1>سحاب</h1><p>Sahab</p><div class="bar"><i></i></div></div>
+<main>
+<section id="home" class="on"><div class="card"><h2 data-t="title"></h2><input id="url" placeholder="https://"><p><button class="soft" data-t="paste" onclick="url.value=app.paste()"></button></p><button data-t="video" onclick="go(false)"></button><button data-t="audio" onclick="go(true)"></button><p id="msg"></p><small data-t="rights"></small></div></section>
+<section id="dl"><div id="list"></div></section>
+<section id="priv"><div class="card"><h2 data-t="priv"></h2><div id="policy"></div></div></section>
+</main>
+<nav><button class="soft" data-t="home" onclick="tab('home')"></button><button class="soft" data-t="dl" onclick="tab('dl')"></button><button class="soft" data-t="priv" onclick="tab('priv')"></button></nav>
+<script>
+const T={
+ar:{title:'حمّل من يوتيوب وفيسبوك وانستغرام وتيك توك وX',paste:'لصق الرابط',video:'تحميل فيديو',audio:'تحميل صوت',home:'الرئيسية',dl:'التحميلات',priv:'سياسة الخصوصية',bad:'الرابط غير مدعوم',ok:'بدأ التحميل',rights:'حمّل فقط ما تملكه أو لديك إذن بتحميله.',empty:'لا توجد تحميلات',pause:'إيقاف',resume:'استئناف',cancel:'إلغاء',run:'جارٍ التحميل',wait:'جارٍ التحضير',done:'اكتمل (Download/Sahab)',error:'فشل التحميل',
+p:['لا يجمع التطبيق أي بيانات شخصية، ولا يتطلب حساباً، ولا يحتوي إعلانات أو أدوات تتبع.','الروابط وسجل التحميل واللغة تُحفظ على جهازك فقط.','يتصل التطبيق بالإنترنت للتحميل من المنصة التي تختارها ولتحديث أداة التحميل من GitHub. تخضع هذه الخدمات لسياساتها.','الأذونات: الإنترنت، والإشعارات لعرض التقدم، والعمل في الخلفية لإكمال التحميل.','الملفات تُحفظ في Download/Sahab ويمكنك حذفها متى شئت.','أنت مسؤول عن احترام حقوق أصحاب المحتوى وشروط المنصات.']},
+ku:{title:'دابەزاندن لە یوتیوب، فەیسبووک، ئینستاگرام، تیکتۆک و X',paste:'لکاندنی بەستەر',video:'دابەزاندنی ڤیدیۆ',audio:'دابەزاندنی دەنگ',home:'سەرەکی',dl:'دابەزاندنەکان',priv:'سیاسەتی تایبەتێتی',bad:'بەستەرەکە پشتگیری ناکرێت',ok:'دابەزاندن دەستی پێکرد',rights:'تەنها ئەوە دابەزێنە کە هی خۆتە یان مۆڵەتت هەیە.',empty:'هیچ دابەزاندنێک نییە',pause:'وەستان',resume:'بەردەوامبوون',cancel:'هەڵوەشاندنەوە',run:'دادەبەزێت',wait:'ئامادە دەکرێت',done:'تەواو بوو (Download/Sahab)',error:'سەرکەوتوو نەبوو',
+p:['ئەپەکە هیچ زانیارییەکی کەسی کۆناکاتەوە، هەژمار و ڕیکلام و شوێنکەوتنی تێدا نییە.','بەستەر و مێژووی دابەزاندن و زمان تەنها لەسەر ئامێرەکەت دەمێننەوە.','ئەپەکە تەنها بۆ دابەزاندن لەو سەکۆیەی هەڵیدەبژێریت و نوێکردنەوەی ئامرازەکە لە GitHub پەیوەندی بە ئینتەرنێتەوە دەکات.','مۆڵەتەکان: ئینتەرنێت، ئاگادارکردنەوە، و کارکردن لە پاشبنەما.','فایلەکان لە Download/Sahab پاشەکەوت دەکرێن و دەتوانیت بیانسڕیتەوە.','تۆ بەرپرسیت لە ڕێزگرتنی مافی خاوەن ناوەڕۆک و مەرجی سەکۆکان.']},
+en:{title:'Download from YouTube, Facebook, Instagram, TikTok and X',paste:'Paste link',video:'Download video',audio:'Download audio',home:'Home',dl:'Downloads',priv:'Privacy Policy',bad:'Unsupported link',ok:'Download started',rights:'Only download what you own or have permission to save.',empty:'No downloads yet',pause:'Pause',resume:'Resume',cancel:'Cancel',run:'Downloading',wait:'Preparing',done:'Done (Download/Sahab)',error:'Failed',
+p:['The app collects no personal data, needs no account and has no ads or trackers.','Links, download history and language stay on your device.','It uses the internet only to download from the platform you choose and to update its download engine from GitHub. Those services have their own policies.','Permissions: internet, notifications for progress, and background work to finish downloads.','Files are saved in Download/Sahab and you can delete them anytime.','You are responsible for respecting creators’ rights and platform terms.']}};
+let L;const $=id=>document.getElementById(id),el=(t,x)=>{const e=document.createElement(t);e.textContent=x||'';return e};
+function apply(){const l=app.lang()||'ar';L=T[l];document.documentElement.dir=l=='en'?'ltr':'rtl';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=L[e.dataset.t]);$('policy').replaceChildren(...L.p.map(x=>el('p',x)));draw()}
+function choose(l){app.setLang(l);$('pick').hidden=true;apply()}
+function tab(t){document.querySelectorAll('section').forEach(s=>s.className=s.id==t?'on':'')}
+function go(a){const u=($('url').value.match(/https?:\/\/\S+/)||[''])[0];let h='';try{h=new URL(u).hostname}catch(e){}
+if(!/(^|\.)(youtube\.com|youtu\.be|facebook\.com|fb\.watch|instagram\.com|tiktok\.com|x\.com|twitter\.com)$/.test(h)){$('msg').textContent=L.bad;return}
+app.add(u,a);$('msg').textContent=L.ok;$('url').value='';tab('dl')}
+function draw(){const a=JSON.parse(app.list()).filter(x=>x.state!='cancel').reverse();
+$('list').replaceChildren(...(a.length?a.map(x=>{const c=el('div');c.className='card';const p=el('progress');p.max=100;p.value=x.pct;c.append(el('div',x.name),p,el('div',L[x.state]+' '+x.pct+'%'));
+const acts={run:['pause','cancel'],wait:['pause','cancel'],pause:['resume','cancel'],error:['resume','cancel'],done:[]}[x.state];
+acts.forEach(k=>{const b=el('button',L[k]);b.onclick=()=>app.act(k,x.id);c.append(b)});return c}):[el('p',L.empty)]))}
+apply();setInterval(draw,1000);
+setTimeout(()=>{$('splash').remove();if(!app.lang())$('pick').hidden=false},2800);
+</script>
