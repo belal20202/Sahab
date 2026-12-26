@@ -92,8 +92,10 @@ class Dl : Service() {
             if (o.getBoolean("audio")) {
                 r.addOption("-x"); r.addOption("--audio-format", "mp3")
             } else {
+                r.addOption("-f", "bv*[vcodec^=avc]+ba[ext=m4a]/b[vcodec^=avc]/b[format_id=hd]/b[format_id=sd]/bv*+ba/b")
                 r.addOption("-S", "res:${o.optString("q", "720")},vcodec:h264,acodec:aac")
                 r.addOption("--merge-output-format", "mp4")
+                r.addOption("--remux-video", "mp4")
             }
             var last = 0L
             YoutubeDL.getInstance().execute(r, id) { p, _, _ ->
@@ -124,9 +126,11 @@ class Dl : Service() {
             put(MediaStore.Downloads.DISPLAY_NAME, f.name)
             put(MediaStore.Downloads.MIME_TYPE, MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension) ?: "application/octet-stream")
             put(MediaStore.Downloads.RELATIVE_PATH, "Download/Sahab")
+            put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val u = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
         contentResolver.openOutputStream(u)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+        contentResolver.update(u, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         return u
     }
 
