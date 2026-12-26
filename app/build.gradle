@@ -1,16 +1,28 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+
+// خط Vazirmatn يدعم العربية والكردية، يُجلب وقت البناء
+def font = file('src/main/assets/font.ttf')
+if (!font.exists()) try {
+    font.parentFile.mkdirs()
+    font.bytes = new URL('https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf').bytes
+} catch (e) { println "Font skipped: $e" }
+
 android {
- namespace 'Com.Sahab.Belal'; compileSdk 35
- defaultConfig {
-  applicationId 'Com.Sahab.Belal'; minSdk 29; targetSdk 35
-  versionCode 3; versionName '1.3'
-  ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
- }
- packaging { jniLibs { useLegacyPackaging = true } }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
- kotlinOptions { jvmTarget = '17' }
+    namespace 'Com.Sahab.Belal'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'Com.Sahab.Belal'
+        minSdk 29
+        targetSdk 35
+        versionCode 3
+        versionName '1.3'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
 }
 dependencies {
- implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
- implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
+    implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
+    implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
 }
