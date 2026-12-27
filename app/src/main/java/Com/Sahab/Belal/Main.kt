@@ -12,6 +12,8 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -117,8 +119,15 @@ class Main : ComponentActivity() {
     }
 
     @Composable fun Glow(text: String, icon: ImageVector?, click: () -> Unit) {
-        Row(Modifier.padding(6.dp).fillMaxWidth(.85f).shadow(18.dp, CircleShape, spotColor = Purple).clip(CircleShape)
-            .background(Grad).clickable(onClick = click).padding(16.dp), Arrangement.Center, Alignment.CenterVertically) {
+        val source = remember { MutableInteractionSource() }
+        val pressed by source.collectIsPressedAsState()
+        val zoom by animateFloatAsState(if (pressed) .94f else 1f, label = "")
+        val x by rememberInfiniteTransition(label = "").animateFloat(0f, 1400f,
+            infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Reverse), label = "")
+        val shine = Brush.linearGradient(listOf(Cyan, Blue, Purple), androidx.compose.ui.geometry.Offset(x - 700f, 0f),
+            androidx.compose.ui.geometry.Offset(x, 120f))
+        Row(Modifier.padding(6.dp).scale(zoom).fillMaxWidth(.85f).shadow(18.dp, CircleShape, spotColor = Purple).clip(CircleShape)
+            .background(shine).clickable(source, null, onClick = click).padding(16.dp), Arrangement.Center, Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (icon != null) { Spacer(Modifier.width(10.dp)); Icon(icon, null) }
         }
@@ -131,7 +140,6 @@ class Main : ComponentActivity() {
     }
 
     @Composable fun Screens() {
-        var page by remember { mutableIntStateOf(0) }
         var link by remember { mutableStateOf("") }
         var video by remember { mutableStateOf<Video?>(null) }
         var busy by remember { mutableStateOf(false) }
@@ -140,9 +148,11 @@ class Main : ComponentActivity() {
         var play by remember { mutableStateOf<Uri?>(null) }
         var wifi by remember { mutableStateOf(prefs.getBoolean("wifi", false)) }
         val scope = rememberCoroutineScope()
+        val pager = rememberPagerState { 4 }
+        fun go(i: Int) { scope.launch { pager.animateScrollToPage(i) } }
         LaunchedEffect(Unit) { while (true) { json = Store.json(); delay(700) } }
-        LaunchedEffect(shared) { if (shared != "") { link = Regex("https?://\\S+").find(shared)?.value ?: shared; page = 0; shared = "" } }
-        BackHandler(page != 0) { page = 0 }
+        LaunchedEffect(shared) { if (shared != "") { link = Regex("https?://\\S+").find(shared)?.value ?: shared; go(0); shared = "" } }
+        BackHandler(pager.currentPage != 0) { go(0) }
 
         fun fetch() {
             val u = Regex("https?://\\S+").find(link)?.value
@@ -165,16 +175,30 @@ class Main : ComponentActivity() {
             }
         }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                if (page == 0) IconButton({ page = 1 }) { Icon(Icons.Rounded.Download, "downloads") }
-                else IconButton({ page = 0 }) { Icon(Icons.Rounded.Home, "home") }
-                IconButton({ page = 2 }) { Icon(Icons.Rounded.Settings, "settings") }
+        val tabs = listOf(
+            Icons.Rounded.Home to tr("الرئيسية", "سەرەکی", "Home"),
+            Icons.Rounded.Download to tr("التحميلات", "دابەزاندنەکان", "Downloads"),
+            Icons.Rounded.Settings to tr("الإعدادات", "ڕێکخستن", "Settings"),
+            Icons.Rounded.Shield to tr("الخصوصية", "تایبەتێتی", "Privacy"))
+        Scaffold(containerColor = Color.Transparent, contentColor = Color.White, bottomBar = {
+            NavigationBar(Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)), containerColor = Panel) {
+                tabs.forEachIndexed { i, (icon, name) ->
+                    NavigationBarItem(pager.currentPage == i, { go(i) }, { Icon(icon, name) }, label = { Text(name, maxLines = 1) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = Blue, selectedIconColor = Color.White,
+                            selectedTextColor = Cyan, unselectedIconColor = Color(0xFF9AA3D0), unselectedTextColor = Color(0xFF9AA3D0)))
+                }
             }
+        }) { pad ->
+            HorizontalPager(pager, Modifier.fillMaxSize().padding(pad)) { page ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
             when (page) {
                 0 -> {
-                    Brand(150)
+                    Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                        Icon(Icons.Rounded.Movie, null, Modifier.align(Alignment.CenterStart).size(90.dp).rotate(-15f), Color.White.copy(.07f))
+                        Icon(Icons.Rounded.DownloadForOffline, null, Modifier.align(Alignment.CenterEnd).size(100.dp), Color.White.copy(.07f))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) { Brand(150) }
+                    }
                     Text(tr("حمّل من كل المنصات بسهولة وسرعة", "لە هەموو سەکۆکان بە ئاسانی و خێرایی دابەزێنە", "Download from your platforms, fast and easy"), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                     TextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
                         placeholder = { Text(tr("أدخل رابط الفيديو أو الصوت هنا...", "بەستەرەکە لێرە دابنێ...", "Paste video or audio link...")) },
@@ -213,13 +237,13 @@ class Main : ComponentActivity() {
                         listOf(Triple(Icons.Rounded.Bolt, tr("تحميل سريع", "خێرا", "Fast"), Color(0xFFFFC24B)),
                             Triple(Icons.Rounded.VerifiedUser, tr("آمن وخاص", "پارێزراو", "Private"), Color(0xFF22D3B6)),
                             Triple(Icons.Rounded.SmartDisplay, tr("مشغل مدمج", "لێدەر", "Player"), Color(0xFFB9C4FF))).forEach { (ic, n, c) ->
-                            Box2(Modifier.weight(1f), if (ic == Icons.Rounded.SmartDisplay) ({ page = 1 }) else null) {
+                            Box2(Modifier.weight(1f), if (ic == Icons.Rounded.SmartDisplay) ({ go(1) }) else null) {
                                 Icon(ic, null, Modifier.align(Alignment.CenterHorizontally).size(34.dp), c)
                                 Text(n, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                    Box2(click = { page = 3 }) { Row { Icon(Icons.Rounded.Shield, null, tint = Cyan); Spacer(Modifier.width(12.dp))
+                    Box2(click = { go(3) }) { Row { Icon(Icons.Rounded.Shield, null, tint = Cyan); Spacer(Modifier.width(12.dp))
                         Text(tr("سياسة الخصوصية", "سیاسەتی تایبەتێتی", "Privacy Policy")) } }
                 }
                 1 -> {
@@ -242,6 +266,8 @@ class Main : ComponentActivity() {
                 }
                 else -> Policy()
             }
+                }
+            }
         }
 
         video?.let { v ->
@@ -249,7 +275,7 @@ class Main : ComponentActivity() {
                 Column(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) {
                     AsyncImage(v.img, null, Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp)))
                     Text(v.title, maxLines = 2)
-                    fun start(audio: Boolean, q: Int) { send("add", Store.add(v.url, audio, q)); video = null; link = ""; page = 1 }
+                    fun start(audio: Boolean, q: Int) { send("add", Store.add(v.url, audio, q)); video = null; link = ""; go(1) }
                     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                         v.qualities.ifEmpty { listOf(1080) }.forEach { h -> AssistChip({ start(false, h) }, { Text("🎬 ${h}p") }) }
                     }
