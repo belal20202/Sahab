@@ -1,5 +1,9 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'org.jetbrains.kotlin.plugin.compose' }
-delete file('src/main/java/Com/Sahab'), file('src/main/assets/index.html')
+
+// نحذف الملفين القديمين فقط، ويبقى Main.kt و Dl.kt
+delete file('src/main/java/Com/Sahab/Belal/Store.kt'),
+       file('src/main/java/Com/Sahab/Belal/Brand.kt'),
+       file('src/main/assets/index.html')
 
 def dest = file('src/main/res/drawable-nodpi/logo.png')
 def found = rootProject.projectDir.listFiles().find {
@@ -11,7 +15,6 @@ def temp = file('src/main/res/drawable/logo.xml')
 if (dest.exists()) {
  temp.delete()
 } else {
- println 'WARNING: logo.png not found, using temporary icon'
  temp.parentFile.mkdirs()
  temp.text = '''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
  <path android:fillColor="#1677FF" android:pathData="M54,4a50,50 0,1 0,0.1 0z"/>
