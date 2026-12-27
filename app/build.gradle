@@ -1,11 +1,22 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'org.jetbrains.kotlin.plugin.compose' }
 delete file('src/main/java/Com/Sahab'), file('src/main/assets/index.html')
 
-// ينقل logo.png من الصفحة الرئيسية إلى مكان الأيقونة
-def logo = rootProject.file('logo.png')
-if (logo.exists()) {
- file('src/main/res/drawable-nodpi').mkdirs()
- file('src/main/res/drawable-nodpi/logo.png').bytes = logo.bytes
+def dest = file('src/main/res/drawable-nodpi/logo.png')
+def found = rootProject.projectDir.listFiles().find {
+ it.name.toLowerCase().startsWith('logo') && it.name.toLowerCase().endsWith('.png')
+}
+if (found) { dest.parentFile.mkdirs(); dest.bytes = found.bytes }
+
+def temp = file('src/main/res/drawable/logo.xml')
+if (dest.exists()) {
+ temp.delete()
+} else {
+ println 'WARNING: logo.png not found, using temporary icon'
+ temp.parentFile.mkdirs()
+ temp.text = '''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+ <path android:fillColor="#1677FF" android:pathData="M54,4a50,50 0,1 0,0.1 0z"/>
+ <path android:fillColor="#FFFFFF" android:pathData="M46,28h16v28h14L54,80 32,56h14z"/>
+</vector>'''
 }
 
 def font = file('src/main/assets/font.ttf')
@@ -13,6 +24,7 @@ if (!font.exists()) try {
  font.parentFile.mkdirs()
  font.bytes = new URL('https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf').bytes
 } catch (e) { println "Font skipped: $e" }
+
 android {
  namespace 'Com.Dovnix.Belal'; compileSdk 35
  defaultConfig {
