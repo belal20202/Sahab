@@ -34,6 +34,8 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import org.json.*
 
 class Video(val url: String, val title: String, val img: String, val qualities: List<Int>)
@@ -63,7 +65,7 @@ class Main : ComponentActivity() {
 
     @Composable fun App() {
         var splash by remember { mutableStateOf(true) }
-        LaunchedEffect(Unit) { delay(2600); splash = false }
+        LaunchedEffect(Unit) { delay(3600); splash = false }
         val font = remember { if (assets.list("")?.contains("font.ttf") == true) FontFamily(Font("font.ttf", assets)) else FontFamily.Default }
         val t = Typography()
         fun TextStyle.f() = copy(fontFamily = font)
@@ -75,13 +77,16 @@ class Main : ComponentActivity() {
                     Waves()
                     CompositionLocalProvider(LocalContentColor provides Color.White) {
                         Crossfade(if (splash) 0 else if (lang == "") 1 else 2, animationSpec = tween(600), label = "") {
-                            if (it == 2) Screens() else Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                                Brand(220)
-                                Spacer(Modifier.height(40.dp))
-                                if (it == 0) LinearProgressIndicator(Modifier.width(160.dp))
-                                else listOf("ar" to "العربية", "ku" to "کوردی", "en" to "English").forEach { (k, n) ->
-                                    Glow(n, null) { prefs.edit().putString("lang", k).apply(); lang = k }
+                            when (it) {
+                                0 -> Splash()
+                                1 -> Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                                    Brand(200)
+                                    Spacer(Modifier.height(32.dp))
+                                    listOf("ar" to "العربية", "ku" to "کوردی", "en" to "English").forEach { (k, n) ->
+                                        Glow(n, null) { prefs.edit().putString("lang", k).apply(); lang = k }
+                                    }
                                 }
+                                else -> Screens()
                             }
                         }
                     }
@@ -180,15 +185,7 @@ class Main : ComponentActivity() {
             Icons.Rounded.Download to tr("التحميلات", "دابەزاندنەکان", "Downloads"),
             Icons.Rounded.Settings to tr("الإعدادات", "ڕێکخستن", "Settings"),
             Icons.Rounded.Shield to tr("الخصوصية", "تایبەتێتی", "Privacy"))
-        Scaffold(containerColor = Color.Transparent, contentColor = Color.White, bottomBar = {
-            NavigationBar(Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)), containerColor = Panel) {
-                tabs.forEachIndexed { i, (icon, name) ->
-                    NavigationBarItem(pager.currentPage == i, { go(i) }, { Icon(icon, name) }, label = { Text(name, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Blue, selectedIconColor = Color.White,
-                            selectedTextColor = Cyan, unselectedIconColor = Color(0xFF9AA3D0), unselectedTextColor = Color(0xFF9AA3D0)))
-                }
-            }
-        }) { pad ->
+        Scaffold(containerColor = Color.Transparent, contentColor = Color.White, bottomBar = { Dock(tabs, pager.currentPage) { go(it) } }) { pad ->
             HorizontalPager(pager, Modifier.fillMaxSize().padding(pad)) { page ->
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
@@ -199,8 +196,9 @@ class Main : ComponentActivity() {
                         Icon(Icons.Rounded.DownloadForOffline, null, Modifier.align(Alignment.CenterEnd).size(100.dp), Color.White.copy(.07f))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) { Brand(150) }
                     }
+                    Stats(json)
                     Text(tr("حمّل من كل المنصات بسهولة وسرعة", "لە هەموو سەکۆکان بە ئاسانی و خێرایی دابەزێنە", "Download from your platforms, fast and easy"), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                    TextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
+                    TextField(link, { link = it }, Modifier.fillMaxWidth().border(3.dp, spin(), CircleShape), singleLine = true, shape = CircleShape,
                         placeholder = { Text(tr("أدخل رابط الفيديو أو الصوت هنا...", "بەستەرەکە لێرە دابنێ...", "Paste video or audio link...")) },
                         leadingIcon = { Icon(Icons.Rounded.Link, null) },
                         trailingIcon = { IconButton({ link = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString() ?: "" }) { Icon(Icons.Rounded.ContentPaste, "paste") } },
@@ -271,17 +269,7 @@ class Main : ComponentActivity() {
         }
 
         video?.let { v ->
-            ModalBottomSheet({ video = null }, containerColor = Panel) {
-                Column(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) {
-                    AsyncImage(v.img, null, Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp)))
-                    Text(v.title, maxLines = 2)
-                    fun start(audio: Boolean, q: Int) { send("add", Store.add(v.url, audio, q)); video = null; link = ""; go(1) }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                        v.qualities.ifEmpty { listOf(1080) }.forEach { h -> AssistChip({ start(false, h) }, { Text("🎬 ${h}p") }) }
-                    }
-                    Glow(tr("صوت MP3", "دەنگ MP3", "MP3 audio"), Icons.Rounded.MusicNote) { start(true, 0) }
-                }
-            }
+            Quality(v, { video = null }) { audio, q -> send("add", Store.add(v.url, audio, q)); video = null; link = ""; go(1) }
         }
         play?.let { u ->
             Dialog({ play = null }) {
@@ -339,6 +327,130 @@ class Main : ComponentActivity() {
             tr("حقوق المحتوى", "مافی ناوەڕۆک", "Content rights") to tr("حمّل فقط ما تملكه أو لديك إذن به، والتزم بشروط المنصات.", "تەنها ئەوە دابەزێنە کە مۆڵەتت هەیە.", "Only download content you own or have permission to save, and follow platform terms."),
             tr("التغييرات", "گۆڕانکاری", "Changes") to tr("أي تحديث لهذه السياسة يظهر في هذه الصفحة بتاريخ جديد.", "هەر نوێکردنەوەیەک لێرە دەردەکەوێت.", "Updates appear on this page with a new date.")
         ).forEach { (h, body) -> Box2 { Text(h, fontWeight = FontWeight.Bold, color = Cyan); Text(body) } }
+    }
+
+    @Composable fun spin(): Brush {
+        val x by rememberInfiniteTransition(label = "").animateFloat(0f, 1200f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "")
+        return Brush.linearGradient(listOf(Cyan, Purple, Blue, Cyan), Offset(x, 0f), Offset(x + 600f, 200f), TileMode.Mirror)
+    }
+
+    @Composable fun Splash() {
+        val move = rememberInfiniteTransition(label = "")
+        val angle by move.animateFloat(0f, 360f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "")
+        val pulse by move.animateFloat(.9f, 1.1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "")
+        val enter = remember { Animatable(0f) }
+        val load = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = .45f, stiffness = 120f)) }
+        LaunchedEffect(Unit) { load.animateTo(1f, tween(3300)) }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+                Box(Modifier.size(300.dp), Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(Brush.radialGradient(listOf(Blue.copy(.55f), Color.Transparent)), size.minDimension / 2 * pulse)
+                        listOf(Cyan, Purple, Blue).forEachIndexed { i, c ->
+                            val inset = 14.dp.toPx() + i * 16.dp.toPx()
+                            drawArc(c, angle * (if (i == 1) -1 else 1) + i * 120, 100f + i * 30, false, Offset(inset, inset),
+                                androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
+                                style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+                        }
+                        for (i in 0 until 14) {
+                            val a = Math.toRadians((angle + i * 360.0 / 14))
+                            val r = size.minDimension * (.47f + (i % 3) * .04f)
+                            drawCircle(Color.White.copy(.3f + (i % 3) * .2f), 2.5.dp.toPx(),
+                                Offset(center.x + r * kotlin.math.cos(a).toFloat(), center.y + r * kotlin.math.sin(a).toFloat()))
+                        }
+                    }
+                    Image(painterResource(R.drawable.logo), null, Modifier.size(170.dp).scale(enter.value))
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("دوفنكس", style = MaterialTheme.typography.displayMedium.copy(brush = spin()), fontWeight = FontWeight.Black)
+                Text("حمّل بلا حدود", color = Color(0xFFB9C4FF))
+                Spacer(Modifier.height(48.dp))
+                Box(Modifier.width(230.dp).height(8.dp).clip(CircleShape).background(Color.White.copy(.1f))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(load.value).clip(CircleShape).background(Grad))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text((if (load.value < .5f) "جارٍ تجهيز المحرك" else "لحظات ونبدأ") + " · ${(load.value * 100).toInt()}٪",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+    @Composable fun Stats(json: String) {
+        val a = JSONArray(json)
+        val states = (0 until a.length()).map { a.getJSONObject(it).getString("state") }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            listOf(tr("قيد التحميل", "دادەبەزێت", "Active") to states.count { it == "run" || it == "wait" },
+                tr("مكتملة", "تەواوبوو", "Completed") to states.count { it == "done" }).forEach { (name, n) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Blue.copy(.35f), Purple.copy(.2f))))
+                    .padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    AnimatedContent(n, label = "") { Text("$it", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black) }
+                    Text(name, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+
+    @Composable fun Dock(tabs: List<Pair<ImageVector, String>>, selected: Int, pick: (Int) -> Unit) {
+        Row(Modifier.navigationBarsPadding().padding(12.dp).fillMaxWidth().shadow(20.dp, CircleShape, spotColor = Blue)
+            .clip(CircleShape).background(Panel).padding(6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            tabs.forEachIndexed { i, (icon, name) ->
+                val on = i == selected
+                val w by animateFloatAsState(if (on) 2.2f else 1f, spring(dampingRatio = .6f), label = "")
+                Row(Modifier.weight(w).clip(CircleShape).background(if (on) Grad else SolidColor(Color.Transparent))
+                    .clickable { pick(i) }.padding(vertical = 13.dp), Arrangement.Center, Alignment.CenterVertically) {
+                    Icon(icon, name)
+                    if (on) { Spacer(Modifier.width(6.dp)); Text(name, maxLines = 1, style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
+    }
+
+    @Composable fun Quality(v: Video, close: () -> Unit, start: (Boolean, Int) -> Unit) {
+        val list = v.qualities.ifEmpty { listOf(1080) }
+        var audio by remember { mutableStateOf(false) }
+        var q by remember { mutableIntStateOf(list.firstOrNull { it <= 720 } ?: list.last()) }
+        ModalBottomSheet(close, containerColor = Navy, contentColor = Color.White) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(22.dp))) {
+                    AsyncImage(v.img, null, Modifier.fillMaxWidth().height(180.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Text(v.title, Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Navy))).padding(14.dp), maxLines = 2, fontWeight = FontWeight.Bold)
+                }
+                Row(Modifier.fillMaxWidth().clip(CircleShape).background(Panel).padding(4.dp)) {
+                    listOf(false to tr("فيديو", "ڤیدیۆ", "Video"), true to tr("صوت MP3", "دەنگ MP3", "MP3 audio")).forEach { (a, n) ->
+                        Text(n, Modifier.weight(1f).clip(CircleShape).background(if (audio == a) Grad else SolidColor(Color.Transparent))
+                            .clickable { audio = a }.padding(12.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                    }
+                }
+                AnimatedContent(audio, label = "") { isAudio ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isAudio) Box2 { Text("🎵 " + tr("أفضل صوت متوفر بصيغة MP3", "باشترین دەنگ بە MP3", "Best available audio as MP3")) }
+                        else list.forEach { h ->
+                            val on = q == h
+                            val zoom by animateFloatAsState(if (on) 1f else .96f, label = "")
+                            Row(Modifier.fillMaxWidth().scale(zoom).clip(RoundedCornerShape(20.dp))
+                                .background(if (on) Blue.copy(.22f) else Panel)
+                                .border(if (on) 2.dp else 1.dp, if (on) Grad else SolidColor(Color.White.copy(.1f)), RoundedCornerShape(20.dp))
+                                .clickable { q = h }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (h >= 720) Icons.Rounded.Hd else Icons.Rounded.Sd, null, Modifier.size(30.dp), Cyan)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("${h}p", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                                    Text(when {
+                                        h >= 1080 -> tr("دقة عالية جداً · حجم أكبر", "کوالێتی زۆر بەرز", "Full HD · larger file")
+                                        h >= 720 -> tr("دقة عالية · متوازنة", "کوالێتی بەرز", "HD · balanced")
+                                        else -> tr("توفر الإنترنت", "کەمتر ئینتەرنێت", "Saves data")
+                                    }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9AA3D0))
+                                }
+                                if (on) Icon(Icons.Rounded.CheckCircle, null, tint = Cyan)
+                            }
+                        }
+                    }
+                }
+                Glow(tr("ابدأ التحميل", "دەست پێ بکە", "Start download"), Icons.Rounded.Download) { start(audio, q) }
+            }
+        }
     }
 
     private fun send(a: String, id: String) { startForegroundService(Intent(this, Dl::class.java).setAction(a).putExtra("id", id)) }
